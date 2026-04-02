@@ -62,9 +62,7 @@ namespace Mediapipe.Unity.Sample.PoseLandmarkDetection
       SetupAnnotationController(_poseLandmarkerResultAnnotationController, imageSource);
       _poseLandmarkerResultAnnotationController.InitScreen(imageSource.textureWidth, imageSource.textureHeight);
 
-      var transformationOptions = imageSource.GetTransformationOptions();
-      var flipHorizontally = transformationOptions.flipHorizontally;
-      var flipVertically = transformationOptions.flipVertically;
+      // transformation options evaluated inside the loop to adapt to device orientation changes.
 
       // Always setting rotationDegrees to 0 to avoid the issue that the detection becomes unstable when the input image is rotated.
       // https://github.com/homuler/MediaPipeUnityPlugin/issues/1196
@@ -79,6 +77,8 @@ namespace Mediapipe.Unity.Sample.PoseLandmarkDetection
       var canUseGpuImage = SystemInfo.graphicsDeviceType == GraphicsDeviceType.OpenGLES3 && GpuManager.GpuResources != null;
       using var glContext = canUseGpuImage ? GpuManager.GetGlContext() : null;
 
+      var lastRotation = imageSource.rotation;
+
       while (true)
       {
         if (isPaused)
@@ -90,6 +90,17 @@ namespace Mediapipe.Unity.Sample.PoseLandmarkDetection
         {
           yield return new WaitForEndOfFrame();
           continue;
+        }
+
+        var transformationOptions = imageSource.GetTransformationOptions();
+        var flipHorizontally = transformationOptions.flipHorizontally;
+        var flipVertically = transformationOptions.flipVertically;
+
+        if (imageSource.rotation != lastRotation)
+        {
+          Debug.Log($"[PoseLandmarkerRunner] Device rotation changed: {lastRotation} -> {imageSource.rotation}, re-initializing screen");
+          lastRotation = imageSource.rotation;
+          screen.Initialize(imageSource);
         }
 
         // Build the input Image

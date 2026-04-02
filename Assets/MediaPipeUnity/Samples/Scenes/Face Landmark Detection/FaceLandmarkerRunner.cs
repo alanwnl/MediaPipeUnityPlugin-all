@@ -61,10 +61,7 @@ namespace Mediapipe.Unity.Sample.FaceLandmarkDetection
 
       SetupAnnotationController(_faceLandmarkerResultAnnotationController, imageSource);
 
-      var transformationOptions = imageSource.GetTransformationOptions();
-      var flipHorizontally = transformationOptions.flipHorizontally;
-      var flipVertically = transformationOptions.flipVertically;
-      var imageProcessingOptions = new Tasks.Vision.Core.ImageProcessingOptions(rotationDegrees: (int)transformationOptions.rotationAngle);
+      // transformation options evaluate inside the loop to adapt to device orientation changes.
 
       AsyncGPUReadbackRequest req = default;
       var waitUntilReqDone = new WaitUntil(() => req.done);
@@ -74,6 +71,8 @@ namespace Mediapipe.Unity.Sample.FaceLandmarkDetection
       // NOTE: we can share the GL context of the render thread with MediaPipe (for now, only on Android)
       var canUseGpuImage = SystemInfo.graphicsDeviceType == GraphicsDeviceType.OpenGLES3 && GpuManager.GpuResources != null;
       using var glContext = canUseGpuImage ? GpuManager.GetGlContext() : null;
+
+      var lastRotation = imageSource.rotation;
 
       while (true)
       {
@@ -86,6 +85,18 @@ namespace Mediapipe.Unity.Sample.FaceLandmarkDetection
         {
           yield return null;
           continue;
+        }
+
+        var transformationOptions = imageSource.GetTransformationOptions();
+        var flipHorizontally = transformationOptions.flipHorizontally;
+        var flipVertically = transformationOptions.flipVertically;
+        var imageProcessingOptions = new Tasks.Vision.Core.ImageProcessingOptions(rotationDegrees: (int)transformationOptions.rotationAngle);
+
+        if (imageSource.rotation != lastRotation)
+        {
+          Debug.Log($"[FaceLandmarkerRunner] Device rotation changed: {lastRotation} -> {imageSource.rotation}, re-initializing screen");
+          lastRotation = imageSource.rotation;
+          screen.Initialize(imageSource);
         }
 
         // Build the input Image
@@ -124,7 +135,7 @@ namespace Mediapipe.Unity.Sample.FaceLandmarkDetection
             break;
         }
 
-        switch (taskApi.runningMode)
+         switch (taskApi.runningMode)
         {
           case Tasks.Vision.Core.RunningMode.IMAGE:
             if (taskApi.TryDetect(image, imageProcessingOptions, ref result))

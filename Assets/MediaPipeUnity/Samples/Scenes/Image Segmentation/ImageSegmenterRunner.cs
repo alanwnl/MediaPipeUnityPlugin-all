@@ -59,9 +59,7 @@ namespace Mediapipe.Unity.Sample.ImageSegmentation
       _imageSegmenterResultAnnotationController.InitScreen(imageSource.textureWidth, imageSource.textureHeight);
       _imageSegmenterResultAnnotationController.SelectMask(config.CategoryIndex);
 
-      var transformationOptions = imageSource.GetTransformationOptions();
-      var flipHorizontally = transformationOptions.flipHorizontally;
-      var flipVertically = transformationOptions.flipVertically;
+      // transformation options evaluated inside the loop to adapt to device orientation changes.
 
       // Always setting rotationDegrees to 0 to avoid the issue that the output mask is rotated when the model is SelfieSegmenter.
       // NOTE: Depending on the rotation degrees, the accuracy may significantly decrease.
@@ -76,6 +74,8 @@ namespace Mediapipe.Unity.Sample.ImageSegmentation
       var canUseGpuImage = SystemInfo.graphicsDeviceType == GraphicsDeviceType.OpenGLES3 && GpuManager.GpuResources != null;
       using var glContext = canUseGpuImage ? GpuManager.GetGlContext() : null;
 
+      var lastRotation = imageSource.rotation;
+
       while (true)
       {
         if (isPaused)
@@ -87,6 +87,17 @@ namespace Mediapipe.Unity.Sample.ImageSegmentation
         {
           yield return new WaitForEndOfFrame();
           continue;
+        }
+
+        var transformationOptions = imageSource.GetTransformationOptions();
+        var flipHorizontally = transformationOptions.flipHorizontally;
+        var flipVertically = transformationOptions.flipVertically;
+
+        if (imageSource.rotation != lastRotation)
+        {
+          Debug.Log($"[ImageSegmenterRunner] Device rotation changed: {lastRotation} -> {imageSource.rotation}, re-initializing screen");
+          lastRotation = imageSource.rotation;
+          screen.Initialize(imageSource);
         }
 
         // Build the input Image

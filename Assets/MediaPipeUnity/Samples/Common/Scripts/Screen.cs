@@ -30,6 +30,14 @@ namespace Mediapipe.Unity
     {
       _imageSource = imageSource;
 
+      // Fully reset the RawImage transform state before applying new orientation.
+      // This prevents stale rotation/scale from compounding with the new values
+      // when the device orientation changes at runtime.
+      _screen.rectTransform.localScale = Vector3.one;
+      _screen.rectTransform.localEulerAngles = Vector3.zero;
+
+      // sizeDelta must always match the raw texture dimensions so UVs map 1:1.
+      // The Z-rotation applied by Rotate() handles visual orientation.
       Resize(_imageSource.textureWidth, _imageSource.textureHeight);
       Rotate(_imageSource.rotation.Reverse());
       ResetUvRect(RunningMode.Async);

@@ -60,10 +60,7 @@ namespace Mediapipe.Unity.Sample.FaceDetection
 
       SetupAnnotationController(_detectionResultAnnotationController, imageSource);
 
-      var transformationOptions = imageSource.GetTransformationOptions();
-      var flipHorizontally = transformationOptions.flipHorizontally;
-      var flipVertically = transformationOptions.flipVertically;
-      var imageProcessingOptions = new Tasks.Vision.Core.ImageProcessingOptions(rotationDegrees: (int)transformationOptions.rotationAngle);
+      // transformation options evaluated inside the loop to adapt to device orientation changes.
 
       AsyncGPUReadbackRequest req = default;
       var waitUntilReqDone = new WaitUntil(() => req.done);
@@ -73,6 +70,8 @@ namespace Mediapipe.Unity.Sample.FaceDetection
       // NOTE: we can share the GL context of the render thread with MediaPipe (for now, only on Android)
       var canUseGpuImage = SystemInfo.graphicsDeviceType == GraphicsDeviceType.OpenGLES3 && GpuManager.GpuResources != null;
       using var glContext = canUseGpuImage ? GpuManager.GetGlContext() : null;
+
+      var lastRotation = imageSource.rotation;
 
       while (true)
       {
@@ -85,6 +84,18 @@ namespace Mediapipe.Unity.Sample.FaceDetection
         {
           yield return null;
           continue;
+        }
+
+        var transformationOptions = imageSource.GetTransformationOptions();
+        var flipHorizontally = transformationOptions.flipHorizontally;
+        var flipVertically = transformationOptions.flipVertically;
+        var imageProcessingOptions = new Tasks.Vision.Core.ImageProcessingOptions(rotationDegrees: (int)transformationOptions.rotationAngle);
+
+        if (imageSource.rotation != lastRotation)
+        {
+          Debug.Log($"[FaceDetectorRunner] Device rotation changed: {lastRotation} -> {imageSource.rotation}, re-initializing screen");
+          lastRotation = imageSource.rotation;
+          screen.Initialize(imageSource);
         }
 
         // Build the input Image
